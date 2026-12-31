@@ -1,36 +1,55 @@
-FROM node:22.18.0-alpine AS base 
+
+# =========================
+# BASE
+# =========================
+FROM node:22.18.0-alpine AS base
 
 WORKDIR /app
 
+# Instalar pnpm directamente
+# Ajustar a la versión compatible con el proyecto
+RUN npm install -g pnpm@10.15.1
+
 COPY package.json pnpm-lock.yaml ./
 
-##pnpm-lock.yaml
-RUN corepack enable
-
+# =========================
+# DEVELOPMENT
+# =========================
 FROM base AS development
 
-##RUN pnpm install --frozen-lockfile
+RUN pnpm install --frozen-lockfile
 
 COPY . .
 
 EXPOSE 5173
 
-CMD ["pnpm", "run", "dev"]
+CMD ["pnpm", "run", "dev", "--", "--host", "0.0.0.0"]
 
-FROM base AS builder 
+
+# =========================
+# BUILDER
+# =========================
+FROM base AS builder
+
 ARG VITE_API_URL
 ENV VITE_API_URL=$VITE_API_URL
 
 RUN pnpm install --frozen-lockfile
-COPY  . .
+
+COPY . .
+
 RUN pnpm run build
 
-FROM  nginx:alpine AS production
+
+# =========================
+# PRODUCTION
+# =========================
+FROM nginx:alpine AS production
 
 COPY nginx.conf /etc/nginx/conf.d/default.conf
-COPY --from=builder /app/dist /usr/share/nginx/html 
+
+COPY --from=builder /app/dist /usr/share/nginx/html
 
 EXPOSE 80
+
 CMD ["nginx", "-g", "daemon off;"]
-
-
